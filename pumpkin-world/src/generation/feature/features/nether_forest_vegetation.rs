@@ -1,0 +1,61 @@
+use pumpkin_data::{Block, tag};
+use pumpkin_util::{
+    math::position::BlockPos,
+    random::{RandomGenerator, RandomImpl},
+};
+
+use crate::generation::proto_chunk::GenerationCache;
+use crate::{generation::block_state_provider::BlockStateProvider, world::BlockRegistryExt};
+
+pub struct NetherForestVegetationFeature {
+    pub state_provider: BlockStateProvider,
+    pub spread_width: i32,
+    pub spread_height: i32,
+}
+
+impl NetherForestVegetationFeature {
+    #[expect(clippy::too_many_arguments)]
+    pub fn generate<T: GenerationCache>(
+        &self,
+        chunk: &mut T,
+        block_registry: &dyn BlockRegistryExt,
+        _min_y: i8,
+        _height: u16,
+        _feature: &str, // This placed feature
+        random: &mut RandomGenerator,
+        pos: BlockPos,
+    ) -> bool {
+        let state = GenerationCache::get_block_state(chunk, &pos.down().0);
+
+        if !tag::Block::MINECRAFT_NYLIUM
+            .1
+            .contains(&state.to_block_id())
+        {
+            return false;
+        }
+        let mut result = false;
+
+        for _ in 0..self.spread_width * self.spread_width {
+            let pos = pos.add(
+                random.next_bounded_i32(self.spread_width)
+                    - random.next_bounded_i32(self.spread_width),
+                random.next_bounded_i32(self.spread_height)
+                    - random.next_bounded_i32(self.spread_height),
+                random.next_bounded_i32(self.spread_width)
+                    - random.next_bounded_i32(self.spread_width),
+            );
+            let nether_state = self.state_provider.get(random, pos);
+            let nether_block = Block::from_state_id(nether_state.id);
+            if !chunk.is_air(&pos.0)
+                || pos.0.y <= chunk.bottom_y() as i32
+                || block_registry.can_place_at(nether_block, nether_state, chunk, &pos)
+            {
+                continue;
+            }
+            chunk.set_block_state(&pos.0, nether_state);
+            result = true;
+        }
+
+        result
+    }
+}

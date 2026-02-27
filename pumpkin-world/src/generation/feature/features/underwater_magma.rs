@@ -1,0 +1,3 @@
+pub struct UnderwaterMagmaFeature {
+    // TODO
+}

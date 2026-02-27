@@ -1,0 +1,3 @@
+pub struct DungeonFeature {
+    // TODO
+}
